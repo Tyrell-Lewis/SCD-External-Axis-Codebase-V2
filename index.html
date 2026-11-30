@@ -7,9 +7,21 @@
     <title>scd-external-axis-codebase-v2</title>
   </head>
   <body>
-    <div id="app">
-      <p>hello world</p>
+    <div id="auth-section">
+      <input id="email" type="email" placeholder="Enter email..." required>
+      <input id="password" type="password" placeholder="Enter password..." required>
+
+      <!-- <button id="signup-btn">Sign Up</button> -->
+      <button id="login-btn">Log In</button>
     </div>
+
+    <div id="app-section" hidden>
+        <p id="user-info"></p>
+        <button id="logout-btn">Log Out</button>
+    </div>
+
+    <p id="error-msg"></p>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
