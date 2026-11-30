@@ -38,6 +38,7 @@ bower_components
 build/Release
 
 # Dependency directories
+node_modules
 node_modules/
 jspm_packages/
 
@@ -67,6 +68,7 @@ web_modules/
 
 # dotenv environment variable files
 .env
+.env.local
 .env.*
 !.env.example
 
@@ -179,6 +181,7 @@ hosting/.cache
 
 # Logs
 *.log
+*-debug.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
