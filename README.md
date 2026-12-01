@@ -23,3 +23,8 @@ Running server functions:
 2. npm run build
 3. npx firebase deploy
 4. npx firebase emaulators:start
+
+
+firebase functions:
+
+1. npx firebase deploy --only firestore:rules  (Thisis used tochange the rulesonfirestore for our project/ application)
