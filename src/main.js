@@ -11,6 +11,9 @@ import {
 // import { watch } from 'rolldown/utils';
 // import { log } from 'firebase/crashlytics';
 
+import { getCandidateDocs, getExamFor } from './db.js';
+const exam_list = document.querySelector("#exam-list");
+
 const email_element = document.querySelector("#email");
 const password_element = document.querySelector("#password");
 const error_element = document.querySelector("#error-msg");
@@ -55,11 +58,34 @@ function handleAuthChange(user) {
     auth_section.hidden = true;
     app_section.hidden = false;
     user_info.textContent = "Signed in as " + user.email;
+    showMyExams(user.uid);
     // window.location.href = "templates/landingPage.html"; just a test incase we want multi-page
   } else {
     auth_section.hidden = false;
     app_section.hidden = true;
     user_info.textContent = "";
+  }
+}
+
+async function showMyExams(uid) {
+  exam_list.textContent = "Loading...";
+  try {
+    const candidates = await getCandidateDocs(uid);
+    console.log("My candidate docs:", candidates);
+    exam_list.textContent = "";
+    if (candidates.length === 0) {
+      exam_list.textContent = "No exams assigned.";
+      return;
+    }
+    for (const cand of candidates) {
+      const exam = await getExamFor(cand.ref);
+      const li = document.createElement("li");
+      li.textContent = exam ? exam.scheduled_exam_name : "Exam " + cand.scheduled_exam_id;
+      exam_list.append(li);
+    }
+  } catch (e) {
+    console.error(e);
+    error_element.textContent = e.code;
   }
 }
 
