@@ -8,9 +8,34 @@ service cloud.firestore {
         && resource.data.firebase_uid == request.auth.uid;
     }
 
-    // TEMPORARY: any signed-in user may read an exam doc
     match /scheduled_exams/{examId} {
+      // TEMPORARY: any signed-in user can read exam docs and the shared questions
       allow get: if request.auth != null;
+
+      match /scheduled_exam_questions/{qId} {
+        allow read: if request.auth != null;
+      }
+
+      // This person's own response docs
+      match /scheduled_exam_candidates/{candId}/candidate_exam_questions/{rId} {
+
+        // Read: only if the parent candidate doc is theirs
+        allow read: if request.auth != null
+          && get(/databases/$(db)/documents/scheduled_exams/$(examId)/scheduled_exam_candidates/$(candId))
+               .data.firebase_uid == request.auth.uid;
+
+        // Update: same ownership check, and only the `response` field may change
+        allow update: if request.auth != null
+          && get(/databases/$(db)/documents/scheduled_exams/$(examId)/scheduled_exam_candidates/$(candId))
+               .data.firebase_uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['response'])
+          && (request.resource.data.response == null
+              || (request.resource.data.response is string
+                  && request.resource.data.response.size() <= 5000)
+              || request.resource.data.response is number
+              || (request.resource.data.response is list
+                  && request.resource.data.response.size() <= 50));
+      }
     }
   }
 }

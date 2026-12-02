@@ -79,9 +79,18 @@ async function showMyExams(uid) {
     }
     for (const cand of candidates) {
       const exam = await getExamFor(cand.ref);
+
+      // ---- changed part starts here ----
+      const examId = cand.ref.parent.parent.id;
+      const name = exam ? exam.scheduled_exam_name : "Exam " + examId;
+
       const li = document.createElement("li");
-      li.textContent = exam ? exam.scheduled_exam_name : "Exam " + cand.scheduled_exam_id;
+      const link = document.createElement("a");
+      link.href = `/quiz.html?exam=${encodeURIComponent(examId)}&cand=${encodeURIComponent(cand.id)}`;
+      link.textContent = `${name} (exam ${examId}, candidate ${cand.id})`;
+      li.append(link);
       exam_list.append(li);
+      // ---- changed part ends here ----
     }
   } catch (e) {
     console.error(e);
