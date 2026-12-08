@@ -27,4 +27,5 @@ Running server functions:
 
 firebase functions:
 
-1. npx firebase deploy --only firestore:rules  (Thisis used tochange the rulesonfirestore for our project/ application)
+1. npx firebase deploy --only firestore:rules  (This is used to change the rules on firestore for our project/ application)
+2. npx firebase deploy --only hosting

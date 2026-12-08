@@ -7,12 +7,21 @@
   </head>
   <body>
     <a href="/index.html">Back to my exams</a>
+
+    <div id="start-section" hidden>
+      <h1 id="exam-title"></h1>
+      <p id="exam-info"></p>
+      <button id="start-btn" type="button">Start</button>
+    </div>
+
     <p id="status">Loading...</p>
+    <p id="timer"></p>
     <p id="save-status"></p>
     <div id="questions"></div>
 
-    <p id="status">Loading...</p>
     <div id="questions"></div>
+    <button id="submit-btn" type="button" hidden>Submit</button>
+
     <script type="module" src="/src/quiz.js"></script>
   </body>
 </html>

@@ -1,5 +1,5 @@
 import { db } from "./firebase";
-import { collectionGroup, query, where, getDocs, getDoc, collection, doc, updateDoc } from "firebase/firestore";
+import { collectionGroup, collection, doc, query, where, getDocs, getDoc, updateDoc, serverTimestamp, Timestamp } from "firebase/firestore";
 
 
 //This function is responsible for searching all collection/sub-collections for the given name an only for persons who have access given the passed in firebase_uid
@@ -25,25 +25,44 @@ export async function getCandidate(examId, candId) {
 }
 
 // This person's questions, each joined to its shared content by question_id
+
 export async function getQuizData(candidate) {
-  const examRef = candidate.ref.parent.parent;
-  const [sharedSnap, mineSnap] = await Promise.all([
-    getDocs(collection(examRef, "scheduled_exam_questions")),
-    getDocs(collection(candidate.ref, "candidate_exam_questions")),
-  ]);
-
-  const shared = new Map();
-  sharedSnap.docs.forEach((d) => shared.set(String(d.data().question_id), d.data()));
-
-  return mineSnap.docs.map((d) => ({
-    id: d.id,
-    ref: d.ref,
-    ...d.data(),
-    question: shared.get(String(d.data().question_id)) || null,
-  }));
+  const snap = await getDocs(collection(candidate.ref, "candidate_exam_questions"));
+  return snap.docs.map((d) => ({ id: d.id, ref: d.ref, ...d.data() }));
 }
 
 // Write only the response field on one of this person's answer docs
 export function saveResponse(responseRef, value) {
   return updateDoc(responseRef, { response: value });
+}
+
+// true if timestamp a is earlier than timestamp b (compares seconds, then nanoseconds)
+function isBefore(a, b) {
+  return a.seconds < b.seconds || (a.seconds === b.seconds && a.nanoseconds < b.nanoseconds);
+}
+
+// Starting an exam happens in two writes, because Google must stamp the start time first
+export async function startExam(candidate, exam) {
+  // Write 1: Google stamps start_time (skipped if a previous attempt already did this)
+  if (!candidate.start_time) {
+    await updateDoc(candidate.ref, { start_time: serverTimestamp() });
+  }
+
+  // Read it back to learn exactly what Google stamped
+  let snap = await getDoc(candidate.ref);
+  const start = snap.data().start_time;
+
+  // Write 2: end_time = start + duration, but never later than the exam's own end
+  if (!snap.data().end_time) {
+    const planned = new Timestamp(start.seconds + exam.duration_minutes * 60, start.nanoseconds);
+    const end = isBefore(planned, exam.end_time) ? planned : exam.end_time;
+    await updateDoc(candidate.ref, { end_time: end });
+    snap = await getDoc(candidate.ref);
+  }
+  return { id: snap.id, ref: candidate.ref, ...snap.data() };
+}
+
+// Mark the exam as submitted. Google stamps the time.
+export function submitExam(candidateRef) {
+  return updateDoc(candidateRef, { is_submitted: true, submitted_time: serverTimestamp() });
 }

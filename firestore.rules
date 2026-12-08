@@ -9,32 +9,84 @@ service cloud.firestore {
     }
 
     match /scheduled_exams/{examId} {
-      // TEMPORARY: any signed-in user can read exam docs and the shared questions
-      allow get: if request.auth != null;
 
-      match /scheduled_exam_questions/{qId} {
-        allow read: if request.auth != null;
+      function examDoc() {
+        return get(/databases/$(db)/documents/scheduled_exams/$(examId)).data;
       }
 
-      // This person's own response docs
-      match /scheduled_exam_candidates/{candId}/candidate_exam_questions/{rId} {
+      // Exam info (name, duration, window): only people assigned to this exam
+      allow get: if request.auth != null
+        && request.auth.uid in resource.data.get('candidate_uids', []);
 
-        // Read: only if the parent candidate doc is theirs
-        allow read: if request.auth != null
-          && get(/databases/$(db)/documents/scheduled_exams/$(examId)/scheduled_exam_candidates/$(candId))
-               .data.firebase_uid == request.auth.uid;
+      // Shared questions are not used any more; the content lives in each candidate's own docs
+      match /scheduled_exam_questions/{qId} {
+        allow read, write: if false;
+      }
 
-        // Update: same ownership check, and only the `response` field may change
+      match /scheduled_exam_candidates/{candId} {
+
+        // Step 1 of starting: stamp start_time with Google's clock.
+        // Only once, only while the exam window is open.
+        function isStarting() {
+          return resource.data.start_time == null
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['start_time'])
+            && request.resource.data.start_time == request.time
+            && request.time >= examDoc().start_time
+            && request.time < examDoc().end_time;
+        }
+
+        // Step 2 of starting: set end_time = start_time + duration, but never later than the exam's end.
+        function isSettingEnd() {
+          let planned = resource.data.start_time
+                        + duration.value(examDoc().duration_minutes, 'm');
+          return resource.data.start_time != null
+            && resource.data.end_time == null
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['end_time'])
+            && request.resource.data.end_time ==
+                 (planned < examDoc().end_time ? planned : examDoc().end_time);
+        }
+
+        // NEW: Submitting. Sets is_submitted to true with a server-stamped time.
+        // Allowed once, after starting, and up to 60 seconds past this person's end_time.
+        function isSubmitting() {
+          return resource.data.end_time != null
+            && resource.data.is_submitted != true
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['is_submitted', 'submitted_time'])
+            && request.resource.data.is_submitted == true
+            && request.resource.data.submitted_time == request.time
+            && request.time < resource.data.end_time + duration.value(60, 's');
+        }
+
         allow update: if request.auth != null
-          && get(/databases/$(db)/documents/scheduled_exams/$(examId)/scheduled_exam_candidates/$(candId))
-               .data.firebase_uid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['response'])
-          && (request.resource.data.response == null
-              || (request.resource.data.response is string
-                  && request.resource.data.response.size() <= 5000)
-              || request.resource.data.response is number
-              || (request.resource.data.response is list
-                  && request.resource.data.response.size() <= 50));
+          && resource.data.firebase_uid == request.auth.uid
+          && (isStarting() || isSettingEnd() || isSubmitting());   // CHANGED: added isSubmitting()
+
+        match /candidate_exam_questions/{rId} {
+
+          function cand() {
+            return get(/databases/$(db)/documents/scheduled_exams/$(examId)/scheduled_exam_candidates/$(candId)).data;
+          }
+
+          // Questions are readable only by the owner, and only after they have started
+          allow read: if request.auth != null
+            && cand().firebase_uid == request.auth.uid
+            && cand().end_time != null;
+
+          // Answers can change only before this person's own deadline, and only the `response` field
+          allow update: if request.auth != null
+            && cand().firebase_uid == request.auth.uid
+            && cand().end_time != null
+            && request.time < cand().end_time
+            && cand().is_submitted != true                          // NEW: no changes after submitting
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['response'])
+            && (request.resource.data.response == null
+                || (request.resource.data.response is string
+                    && request.resource.data.response.size() <= 5000)
+                || request.resource.data.response is number
+                || (request.resource.data.response is list
+                    && request.resource.data.response.size() <= 50));
+        }
       }
     }
   }
