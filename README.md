@@ -8,7 +8,7 @@ Project creation steps
 5. npx firebase login
 6. npx firebase init
 
-NV. press h + "enter" tosee help functions for managing dev server
+NB. press h + "enter" to see help functions for managing the dev server
 
 WHen going through firebase init :
 
@@ -19,13 +19,13 @@ WHen going through firebase init :
 
 Running server functions:
 
-1. npm run dev
-2. npm run build
-3. npx firebase deploy
+1. npm run dev (This starts a dev server for preview)
+2. npm run build (This builds the modules and files to be served by firebase when deployed)
+3. npx firebase deploy 
 4. npx firebase emaulators:start
 
 
 firebase functions:
 
 1. npx firebase deploy --only firestore:rules  (This is used to change the rules on firestore for our project/ application)
-2. npx firebase deploy --only hosting
+2. npx firebase deploy --only hosting (This is used to create/ deploy the build for hosting on firebase)
